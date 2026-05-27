@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="es" class="bg-black text-white">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Únete a la lista de espera</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Montserrat', 'sans-serif'] },
+        },
+      },
+    };
+  </script>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col items-center justify-center px-4 py-16">
+  <main class="w-full max-w-xl mx-auto text-center">
+    <h1 class="text-4xl md:text-5xl font-light tracking-tight mb-3">
+      Próximamente
+    </h1>
+    <p class="text-lg md:text-xl text-zinc-400 font-light mb-2">
+      Una nueva forma de gestionar tu dinero.
+    </p>
+    <p class="text-sm text-zinc-600 mb-10">
+      Sé de los primeros en enterarte.
+    </p>
+
+    <div id="counter" class="mb-10 text-zinc-500 text-sm font-medium">
+      <span id="count-number">—</span> personas ya se apuntaron
+    </div>
+
+    <form id="waitlist-form" class="space-y-5 text-left">
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label for="nombres" class="block text-xs font-medium text-zinc-400 uppercase tracking-widest mb-1.5">Nombres</label>
+          <input type="text" id="nombres" name="nombres" required
+            class="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-4 py-3 text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-zinc-500 focus:border-zinc-500 transition text-sm" />
+        </div>
+        <div>
+          <label for="apellidos" class="block text-xs font-medium text-zinc-400 uppercase tracking-widest mb-1.5">Apellidos</label>
+          <input type="text" id="apellidos" name="apellidos" required
+            class="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-4 py-3 text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-zinc-500 focus:border-zinc-500 transition text-sm" />
+        </div>
+      </div>
+
+      <div>
+        <label for="correo" class="block text-xs font-medium text-zinc-400 uppercase tracking-widest mb-1.5">Correo electrónico</label>
+        <input type="email" id="correo" name="correo" required
+          class="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-4 py-3 text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-zinc-500 focus:border-zinc-500 transition text-sm" />
+      </div>
+
+      <div>
+        <label for="celular" class="block text-xs font-medium text-zinc-400 uppercase tracking-widest mb-1.5">Celular</label>
+        <input type="tel" id="celular" name="celular" required
+          class="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-4 py-3 text-white placeholder-zinc-600 focus:outline-none focus:ring-1 focus:ring-zinc-500 focus:border-zinc-500 transition text-sm" />
+      </div>
+
+      <button type="submit" id="submit-btn"
+        class="w-full bg-white text-black font-semibold rounded-lg py-3.5 text-sm tracking-wide hover:bg-zinc-200 transition disabled:opacity-50 disabled:cursor-not-allowed mt-2">
+        Enviar
+      </button>
+    </form>
+
+    <div id="message" class="mt-6 text-sm font-medium hidden"></div>
+  </main>
+
+  <script>
+    const SUPABASE_URL = 'https://bmzfmuguglixtexcyvbf.supabase.co';
+    const ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJtemZtdWd1Z2xpeHRleGN5dmJmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzkyODA0ODgsImV4cCI6MjA5NDg1NjQ4OH0.ttOseX7xBRrrt-CNBcOCUdAMY6bHjxlYC45qRhBk0yI';
+    const API_URL = `${SUPABASE_URL}/rest/v1/waitlist`;
+
+    const form = document.getElementById('waitlist-form');
+    const submitBtn = document.getElementById('submit-btn');
+    const messageEl = document.getElementById('message');
+    const countSpan = document.getElementById('count-number');
+
+    async function loadCount() {
+      try {
+        const res = await fetch(`${API_URL}?select=count`, {
+          headers: {
+            'apikey': ANON_KEY,
+            'Authorization': `Bearer ${ANON_KEY}`,
+            'Prefer': 'count=exact',
+          },
+        });
+        const range = res.headers.get('content-range');
+        if (range) {
+          const count = range.split('/')[1];
+          countSpan.textContent = count || '—';
+        }
+      } catch {
+        countSpan.textContent = '—';
+      }
+    }
+
+    function setState(state, msg) {
+      messageEl.className = 'mt-6 text-sm font-medium hidden';
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Enviar';
+
+      if (state === 'loading') {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Enviando…';
+      } else if (state === 'success') {
+        messageEl.className = 'mt-6 text-sm font-medium text-green-400';
+        messageEl.textContent = msg || '¡Registrado! Revisa tu correo para más detalles.';
+        messageEl.classList.remove('hidden');
+        form.reset();
+        loadCount();
+      } else if (state === 'error_duplicate') {
+        messageEl.className = 'mt-6 text-sm font-medium text-amber-400';
+        messageEl.textContent = msg || 'Este correo ya está registrado.';
+        messageEl.classList.remove('hidden');
+      } else if (state === 'error_generic') {
+        messageEl.className = 'mt-6 text-sm font-medium text-red-400';
+        messageEl.textContent = msg || 'Ocurrió un error. Intenta de nuevo.';
+        messageEl.classList.remove('hidden');
+      }
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const nombres = document.getElementById('nombres').value.trim();
+      const apellidos = document.getElementById('apellidos').value.trim();
+      const correo = document.getElementById('correo').value.trim();
+      const celular = document.getElementById('celular').value.trim();
+
+      if (!nombres || !apellidos || !correo || !celular) return;
+
+      setState('loading');
+
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': ANON_KEY,
+            'Authorization': `Bearer ${ANON_KEY}`,
+            'Prefer': 'return=minimal',
+          },
+          body: JSON.stringify({ nombres, apellidos, correo, celular }),
+        });
+
+        if (res.status === 201) {
+          setState('success');
+        } else if (res.status === 409) {
+          setState('error_duplicate');
+        } else {
+          const body = await res.json().catch(() => null);
+          const msg = body?.message || body?.error || '';
+          if (msg.toLowerCase().includes('duplicate') || msg.toLowerCase().includes('already exists')) {
+            setState('error_duplicate');
+          } else {
+            setState('error_generic', msg || undefined);
+          }
+        }
+      } catch {
+        setState('error_generic');
+      }
+    });
+
+    loadCount();
+  </script>
+</body>
+</html>
